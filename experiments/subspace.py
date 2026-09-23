@@ -1,19 +1,15 @@
-import sys
-import os
-from pathlib import Path
 import itertools
+
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
-from matplotlib.ticker import FixedLocator, FixedFormatter, NullLocator
-from joblib import Parallel, delayed
 import statsmodels.formula.api as smf
+from joblib import Parallel, delayed
+from matplotlib.ticker import NullLocator
 
-root_dir = os.getcwd()
-sys.path.append(os.path.join(root_dir, "src"))
-import misscvxdyn.dgp as dgp
-import misscvxdyn.utils as utils
-import misscvxdyn.pgd as pgd
+from misscvxdyn.dgp import dgp
+from misscvxdyn.pgd import pgd
+from misscvxdyn.utils import utils
 
 p_vals = [0.3, 0.5, 0.9]
 T_vals = [50, 250, 500, 1000]
@@ -195,72 +191,31 @@ for i, d in enumerate(d_vals):
 
 plt.show()
 
+
+# Rate plots =================================================
 summary = (
-    df.groupby(["T", "p", "d"])["err_rel"].agg(
-        median = "median",
-        q05 = lambda x: x.quantile(0.05),
-        q95 = lambda x: x.quantile(0.95)
-    )
-    .reset_index()
+    df.groupby(["T", "p", "d"])["err_rel"]
+      .agg(
+          median="median",
+          q05=lambda x: x.quantile(0.05),
+          q10=lambda x: x.quantile(0.10),
+          q90=lambda x: x.quantile(0.90),
+          q95=lambda x: x.quantile(0.95),
+      )
+      .reset_index()
 )
 
-fig, axes = plt.subplots(
-    len(d_vals), 
-    len(p_vals),
-    figsize = (12, 10),
-    sharex = True,
-    constrained_layout = True
+df["scaled_err"] = np.sqrt(df["T"]) * df["err_rel"]
+
+right_summary = (
+    df.groupby(["d", "p"])["scaled_err"]
+      .agg(
+          median="median",
+          q05=lambda x: x.quantile(0.05),
+          q95=lambda x: x.quantile(0.95),
+      )
+      .reset_index()
 )
-
-for i, d in enumerate(d_vals):
-    for j, p in enumerate(p_vals):
-
-        ax = axes[i,j]
-        g = summary[
-            (summary["d"] == d) & (summary["p"] == p)
-        ].sort_values("T")
-
-        x = np.log(g["T"].to_numpy())
-        y = np.log(g["median"].to_numpy())
-
-        slope, intercept = np.polyfit(x, y, 1)
-        alpha_hat = -slope
-
-        ax.plot(
-            g["T"],
-            g["median"],
-            marker = "o",
-            label = "Median"
-        )
-
-        ax.fill_between(
-            g["T"],
-            g["q05"],
-            g["q95"],
-            alpha = 0.30,
-            label = "5%-95%",
-            color = "darkorange"
-        )
-
-        ax.set_xscale("log")
-        ax.set_yscale("log")
-
-        ax.set_title(rf"$p={p},\, d={d},\, \hat{{\alpha}}={alpha_hat:.2f}$")
-
-        if j == 0:
-            ax.set_ylabel("Relative error")
-
-        if i == len(d_vals) - 1:
-            ax.set_xlabel(r"$T$")
-
-plt.show()
-
-
-
-
-
-
-
 
 fig, axes = plt.subplots(
     nrows=len(d_vals),
@@ -340,25 +295,46 @@ for i, d in enumerate(d_vals):
 
     ax = axes[i, 1]
 
-    for T in T_vals:
+    g_right = (
+        right_summary[right_summary["d"] == d]
+        .sort_values("p")
+    )
 
-        g = g_d[g_d["T"] == T].sort_values("p")
+    ax.plot(
+        g_right["p"],
+        g_right["median"],
+        marker="o",
+        linewidth=2,
+        label="Median over normalized errors"
+    )
 
-        p = g["p"].to_numpy()
+    ax.fill_between(
+        g_right["p"],
+        g_right["q05"],
+        g_right["q95"],
+        alpha=0.20,
+        label="5%-95%"
+    )
 
-        scaled_med = np.sqrt(T) * g["median"].to_numpy()
+    p_arr = g_right["p"].to_numpy()
+    med_arr = g_right["median"].to_numpy()
 
-        ax.plot(
-            p,
-            scaled_med,
-            marker="o",
-            linewidth=2,
-            label=rf"$T={T}$"
-        )
+    idx = np.argmin(np.abs(p_arr - 0.5))
+    p0, y0 = p_arr[idx], med_arr[idx]
+
+    p_grid = np.linspace(p_arr.min(), p_arr.max(), 200)
+
+    ax.plot(
+        p_grid,
+        y0 * (p_grid / p0)**(-2),
+        linestyle="--",
+        color="darkorange",
+        linewidth=2,
+        label=r"Theory: $p^{-2}$"
+    )
 
     ax.set_xscale("log")
     ax.set_yscale("log")
-
     ax.set_xticks(p_vals)
     ax.set_xticklabels([str(p) for p in p_vals])
     ax.xaxis.set_minor_locator(NullLocator())
@@ -366,8 +342,7 @@ for i, d in enumerate(d_vals):
     ax.set_title(
         rf"$d={d},\ \hat{{\beta}}={beta_hat:.2f}$"
     )
-
-    ax.set_ylabel(r"$\sqrt{T}\times$ median error")
+    ax.set_ylabel(r"$\sqrt{T}\times$ relative error")
 
     if i == len(d_vals) - 1:
         ax.set_xlabel(r"$p$")
