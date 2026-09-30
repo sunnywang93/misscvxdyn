@@ -50,13 +50,11 @@ def estimate_J(A, K):
     Jstar : float
         Estimated summed spectral power.
     """
-    K_seq = np.arange(K + 1)
-    Jstar = np.sum(np.linalg.norm(A, ord = 2) ** K_seq)
+    Ak = np.eye(A.shape[0])
+    Jstar = 0.0
+    for k in range(K+1):
+        Jstar += np.linalg.norm(Ak, ord = 2)
+        Ak = Ak @ A
     return Jstar
-
-
-    
-
-    
 
 
