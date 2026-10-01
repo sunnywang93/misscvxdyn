@@ -73,19 +73,15 @@ def run_one_replication(rep, T, p, kr, kc, ground_truth, seed,
 
     A0 = np.zeros((n, n))
 
-    dykstra_iters = []
-
     Ahat, hist = pgdmod.pgd(
         A0 = A0,
         G = G,
         C = C,
         proj = pgdmod.bi_isotonic_proj,
-        proj_args = (proj_tol, proj_max_iter, dykstra_iters),
+        proj_args = (proj_tol, proj_max_iter),
         step_size = gamma,
         max_iter = pgd_max_iter,
-        tol = pgd_tol,
-        Astar = Astar,
-        relative_stop = False
+        tol = pgd_tol
     )
 
     err_abs = np.linalg.norm(Ahat - Astar, ord = "fro")
@@ -237,7 +233,9 @@ for ax, (kr, kc) in zip(axes, block_shapes):
     fig.tight_layout()
     plt.show()
 
-#fig.savefig(
-#    "bi-isotonic.pgf",
+# fig.savefig(
+#    "experiments/bi-isotonic.pgf",
 #    bbox_inches = "tight"
-#)
+# )
+
+# df.to_csv('experiments/df_isotone.csv')

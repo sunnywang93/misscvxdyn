@@ -7,9 +7,10 @@ import statsmodels.formula.api as smf
 from joblib import Parallel, delayed
 from matplotlib.ticker import NullLocator
 
-from misscvxdyn.dgp import dgp
-from misscvxdyn.pgd import pgd
-from misscvxdyn.utils import utils
+
+import misscvxdyn.dgp as dgp
+import misscvxdyn.pgd as pgd
+import misscvxdyn.utils as utils
 
 p_vals = [0.3, 0.5, 0.9]
 T_vals = [50, 250, 500, 1000]
@@ -150,8 +151,7 @@ df = pd.DataFrame(rows)
 fig, axes = plt.subplots(
     nrows=len(d_vals),
     ncols=len(p_vals),
-    figsize=(12, 10),
-    sharey=True,
+    figsize=(9.0, 7.5),
     constrained_layout=True
 )
 
@@ -161,7 +161,6 @@ for i, d in enumerate(d_vals):
         ax = axes[i, j]
 
         for T in T_vals:
-
             g = df[
                 (df["T"] == T)
                 & (df["p"] == p)
@@ -177,20 +176,47 @@ for i, d in enumerate(d_vals):
                 label=rf"$T={T}$"
             )
 
-        ax.set_title(rf"$p={p},\ d={d}$")
+        ax.set_title(rf"$p={p},\ d={d}$", fontsize = 14)
         ax.set_ylim(0, 1.02)
+        ax.set_yticks(np.arange(0.1, 1.01, 0.1))
+        ax.set_yticks(np.arange(0.0, 1.01, 0.1), minor=True)
+        ax.set_yticks(np.arange(0.0, 1.01, 0.2))
+        ax.grid(
+            axis="y",
+            which="minor",
+            alpha=0.25,
+            linewidth=0.4
+        )
+        ax.grid(
+            axis="y",
+            which="major",
+            alpha=0.3,
+            linewidth=0.7
+            )
 
-        if j == 0:
-            ax.set_ylabel("Empirical CDF")
 
-        if i == len(d_vals) - 1:
-            ax.set_xlabel("Relative error")
+        
+fig.supylabel("Quantiles", fontsize=12)
+fig.supxlabel(
+    r"$\|\hat{A}-A^*\|_F/\|A^*\|_F$", fontsize=12
+    )
 
-        if i == 0 and j == len(p_vals) - 1:
-            ax.legend()
+handles, labels = axes[0, 0].get_legend_handles_labels()
+
+fig.legend(
+    handles,
+    labels,
+    loc="outside upper center",
+    ncol=len(T_vals),
+    frameon=False,
+    fontsize = 14)
 
 plt.show()
 
+# fig.savefig(
+#    "experiments/subspace_cdf.pgf",
+#    bbox_inches = "tight"
+# )
 
 # Rate plots =================================================
 summary = (
@@ -220,7 +246,7 @@ right_summary = (
 fig, axes = plt.subplots(
     nrows=len(d_vals),
     ncols=2,
-    figsize=(12, 10),
+    figsize=(9.0, 7.5),
     constrained_layout=True
 )
 
@@ -270,6 +296,36 @@ for i, d in enumerate(d_vals):
             alpha=0.12
         )
 
+
+    mid = len(d_vals) // 2
+    axes[mid, 0].set_ylabel(
+        r"$\|\hat{A}-A^*\|_F/\|A^*\|_F$",
+        fontsize=12,
+        labelpad=10
+    )
+    axes[mid, 1].set_ylabel(
+        r"$\sqrt{T}\,\|\hat{A}-A^*\|_F/\|A^*\|_F$",
+        fontsize=12,
+        labelpad=10
+    )
+
+    # fig.text(
+    #     -0.02, 0.5,
+    #     r"$\|\widehat A-A^\star\|_F/\|A^\star\|_F$",
+    #     va="center",
+    #     rotation="vertical",
+    #     fontsize=10
+    # )
+
+    # fig.text(
+    #     0.49, 0.5,
+    #     r"$\sqrt{T}\times \|\widehat A-A^\star\|_F/\|A^\star\|_F$",
+    #     va="center",
+    #     rotation="vertical",
+    #     fontsize=10
+    # )
+
+
     ax.set_xscale("log")
     ax.set_yscale("log")
 
@@ -278,13 +334,12 @@ for i, d in enumerate(d_vals):
     ax.xaxis.set_minor_locator(NullLocator())
 
     ax.set_title(
-        rf"$d={d},\ \hat{{\alpha}}={alpha_hat:.2f}$"
+        rf"$d={d},\ \hat{{\alpha}}={alpha_hat:.2f}$",
+        fontsize = 14
     )
 
-    ax.set_ylabel("Median relative error")
-
     if i == len(d_vals) - 1:
-        ax.set_xlabel(r"$T$")
+        ax.set_xlabel(r"$T$", fontsize = 12)
 
     if i == 0:
         ax.legend(frameon=False)
@@ -305,15 +360,14 @@ for i, d in enumerate(d_vals):
         g_right["median"],
         marker="o",
         linewidth=2,
-        label="Median over normalized errors"
+        label="Median"
     )
 
     ax.fill_between(
         g_right["p"],
         g_right["q05"],
         g_right["q95"],
-        alpha=0.20,
-        label="5%-95%"
+        alpha=0.20
     )
 
     p_arr = g_right["p"].to_numpy()
@@ -330,7 +384,7 @@ for i, d in enumerate(d_vals):
         linestyle="--",
         color="darkorange",
         linewidth=2,
-        label=r"Theory: $p^{-2}$"
+        label=r"$p^{-2}$"
     )
 
     ax.set_xscale("log")
@@ -340,9 +394,9 @@ for i, d in enumerate(d_vals):
     ax.xaxis.set_minor_locator(NullLocator())
 
     ax.set_title(
-        rf"$d={d},\ \hat{{\beta}}={beta_hat:.2f}$"
+        rf"$d={d},\ \hat{{\beta}}={beta_hat:.2f}$",
+        fontsize = 14
     )
-    ax.set_ylabel(r"$\sqrt{T}\times$ relative error")
 
     if i == len(d_vals) - 1:
         ax.set_xlabel(r"$p$")
@@ -351,3 +405,11 @@ for i, d in enumerate(d_vals):
         ax.legend(frameon=False)
 
 plt.show()
+
+# fig.savefig(
+#    "experiments/subspace.pgf",
+#    bbox_inches = "tight"
+# )
+
+
+# df.to_csv('experiments/df_subspace.csv')
