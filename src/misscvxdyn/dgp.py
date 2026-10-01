@@ -50,7 +50,7 @@ def block_isotonic_matrix(n, kr, kc, rho_target, seed = None, positive = True):
     index of the rows and columns are performed to determine the constant blocks.
     A subm-matrix Theta is generated with standard gaussian entries and projected
     onto the set of bi-isotonic matrices. Then, the sub-matrix is expanded into a 
-    n x n matrix by partitioning {1, .., n}**2 into Kr row groups and Kc column groups.
+    n x n matrix by partitioning {1, .., n}**2 into kr row groups and kc column groups.
     For example, for a sub-matrix Theta and full-matrix M, we have M_{ij} = Theta_{ab}, 
     if i in I_a, j in J_b.
 
@@ -63,7 +63,7 @@ def block_isotonic_matrix(n, kr, kc, rho_target, seed = None, positive = True):
     kc : int
         Number of column groups.
     rho_target : float
-        Target spectral norm.
+        Upper bound for the spectral radius.
     seed : int
         Input seed for the generation of the gaussian entries.
     positive : bool
@@ -78,7 +78,7 @@ def block_isotonic_matrix(n, kr, kc, rho_target, seed = None, positive = True):
         Sub matrix with shape (kr, kc).
     
     rho : float
-        Spectral norm of the M matrix before normalization.
+        Spectral radius of the M matrix before normalization.
     """
 
     rng = np.random.default_rng(seed)
@@ -113,9 +113,99 @@ def block_isotonic_matrix(n, kr, kc, rho_target, seed = None, positive = True):
 
     rho = np.max(np.abs(np.linalg.eigvals(M)))
 
-    M *= rho_target / rho
+    if rho_target < rho:
+        M *= rho_target / rho
+        rho_final = rho_target
+    else: 
+        rho_final = rho
 
-    return M, Theta, rho
+    return M, Theta, rho_final
 
+
+def piecewise_linear_matrix(n, a, lambda_, L_vals, T_vals, rho_max, max_tries = 1000, seed = None):
+    """
+    Generate a matrix whose rows are Lipschitz continuous with constant L/T, by sampling from a 
+    piecewise linear function.
+
+    Parameters
+    ----------
+    n : int
+        Dimension of the square matrix to be generated.
+    
+    a : ndarray
+        Vector of length n, a constant shift for each of the n rows.
+
+    lambda_ : float
+        Parameter controlling how similar the rows should be. Smaller values correspond to increased
+        similarity across rows.
+
+    L_vals : iterable of float
+        Lipschitz constants.
+
+    T_vals : iterable of int
+        Trajectory lengths. 
+
+    rho : float
+        Target spectral norm. If this is larger than the empirical spectral norm, then no 
+        scaling is performed, so dgp ensures that spectral norm is at most rho.
+    
+    seed : int
+        Input seed for the uniformly distributed individual entries.
+
+    Returns
+    -------
+    Astar_dict : dict
+        Dictionary indexed by T, where each element is a n x n
+        matrix corresponding to trajectory length T.as_integer_ratio
+
+    rho_dict : dict
+        Dictionary indexed by T containing the spectral radius of each matrix.
+    
+    n_attempts : int
+        Number of slope realizations tried before acceptance.
+    """
+
+    a = np.asarray(a)
+    if a.shape != (n,):
+        raise ValueError("a must be a vector of length n")
+    
+    T_vals = list(T_vals)
+    L_vals = list(L_vals)
+
+    rng = np.random.default_rng(seed)
+
+    for tries in range(max_tries):
+        
+        q = rng.uniform(-1, 1, n-1)
+        z = rng.uniform(-1, 1, (n, n-1))
+
+        r_cumsum = (1 - lambda_) * np.cumsum(q) + lambda_ * np.cumsum(z, axis = 1)
+        integrated_r = np.column_stack([np.zeros(n), r_cumsum])
+
+        Astar_dict = {}
+        rho_dict = {}
+
+        stable = True
+
+        for T in T_vals:
+            for L in L_vals:
+
+                Astar = a[:, None] + (L/T) * integrated_r
+                rho_star = np.max(np.abs(np.linalg.eigvals(Astar)))
+
+                Astar_dict[(T, L)] = Astar
+                rho_dict[(T, L)] = rho_star
+
+                if rho_star >= rho_max:
+                    stable = False
+                    break
+            if not stable:
+                break
+        if stable:
+            return Astar_dict, rho_dict, tries + 1
+
+    raise RuntimeError(
+        "Could not generate a strictly stable matrix."
+    )
 
 
