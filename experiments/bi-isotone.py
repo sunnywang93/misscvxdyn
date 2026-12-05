@@ -5,7 +5,6 @@ import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed, parallel_config
 
-
 import misscvxdyn.dgp as dgp
 import misscvxdyn.pgd as pgdmod
 import misscvxdyn.utils as utils
@@ -153,6 +152,7 @@ with parallel_config(
 
 df = pd.DataFrame(results)
 
+
 err_summary = (
     df.groupby(["T", "p", "kr", "kc"])["err_rel"]
       .agg(
@@ -162,6 +162,12 @@ err_summary = (
       )
       .reset_index()
 )
+
+title_size = 17
+label_size = 18
+tick_size = 14
+legend_size = 14
+
 
 fig, axes = plt.subplots(
     nrows = 1,
@@ -201,13 +207,18 @@ for ax, (kr, kc) in zip(axes, block_shapes):
             alpha = 0.2
         )
 
-    ax.set_xlabel(r"$T$")
+    ax.set_xlabel(r"$T$", fontsize = label_size, labelpad = 8)
+    ax.tick_params(
+        axis="both",
+        which="major",
+        labelsize=tick_size
+    )
     ax.set_yscale("log")
     ax.grid(alpha = 0.25)
     ax.set_xticks(T_values)
-    axes[0].set_ylabel(r"$\|\widehat A-A^\star\|_F/\|A^\star\|_F$")
-    axes[1].legend()
-    axes[0].legend()
+    axes[0].set_ylabel(r"$\|\widehat A-A^\star\|_F/\|A^\star\|_F$", fontsize = label_size)
+    axes[1].legend(fontsize = legend_size)
+    axes[0].legend(fontsize = legend_size)
     ax.axhline(
     y=1,
     color="red",
@@ -215,7 +226,7 @@ for ax, (kr, kc) in zip(axes, block_shapes):
     linewidth=1.2,
     alpha=0.8
     )
-    ax.set_title(titles[(kr, kc)])
+    ax.set_title(titles[(kr, kc)], fontsize = title_size, pad = 10)
 
     axes[0].set_yticks([
         0.5,
