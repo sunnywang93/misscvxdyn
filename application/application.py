@@ -7,7 +7,7 @@ import misscvxdyn.utils as utils
 from misscvxdyn.pgd import subspace_proj
 
 raw = pd.read_csv(
-    "application/data/data_intel.txt",
+    "application/data/data_intel.txt.gz",
     sep=r"\s+",
     header=None,
     names=[
@@ -15,6 +15,7 @@ raw = pd.read_csv(
         "temp", "hum", "light", "volt"
     ]
 )
+
 
 # extract the first week of observations (dropping first day with incomplete index)
 raw = raw[
