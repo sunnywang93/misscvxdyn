@@ -29,7 +29,7 @@ The simulation experiments can be found in the `experiments/` directory.
 To run the simulations, execute:
 
 ```bash
-python experiments/subspace_simulation.py
+python experiments/subspace.py
 ```
 
 To generate the corresponding figures, execute:
@@ -63,3 +63,8 @@ application/data/data_intel.txt.gz
 
 The dataset can be read directly without manual decompression.
 
+## Platform compatibility
+
+The package and accompanying experiments have been tested on macOS and Linux.
+
+On Windows, certain compiled dependencies of CVXPY may encounter compatibility issues with Windows application security policies. Users experiencing these issues are recommended to use Windows Subsystem for Linux (WSL2) and follow the standard Linux installation instructions.
