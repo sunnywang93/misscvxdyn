@@ -1,13 +1,12 @@
 import matplotlib.pyplot as plt
-import numpy as np
-import pandas as pd
-
 import misscvxdyn.pgd as pgd
 import misscvxdyn.utils as utils
+import numpy as np
+import pandas as pd
 from misscvxdyn.pgd import subspace_proj
 
 raw = pd.read_csv(
-    "application/data_intel.txt",
+    "application/data/data_intel.txt",
     sep=r"\s+",
     header=None,
     names=[
