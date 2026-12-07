@@ -1,4 +1,5 @@
 import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
 import misscvxdyn.pgd as pgd
 import misscvxdyn.utils as utils
 import numpy as np
@@ -6,7 +7,7 @@ import pandas as pd
 from misscvxdyn.pgd import subspace_proj
 
 raw = pd.read_csv(
-    "application/data/data_intel.txt",
+    "application/data/data_intel.txt.gz",
     sep=r"\s+",
     header=None,
     names=[
@@ -67,6 +68,9 @@ print("Training:", T)
 print("Testing:", T_total - T)
 print("Training ends:", df_intel.index[T-1])
 print("Testing starts:", df_intel.index[T])
+
+p_coords = df_intel.iloc[:T].notna().mean()
+std_coords = df_intel.iloc[:T].std()
 
 #extract sensors where p > 0.7 and Var(X_{ti}) > 0
 selected = p_coords[
@@ -152,19 +156,84 @@ season = pd.DataFrame(
 df_anomaly = df - season
 
 
-fig, ax = plt.subplots(2, 1, figsize=(14, 6))
-df[1].plot(ax=ax[0], title="Original illumination")
-df_anomaly[1].plot(
-    ax=ax[1],
-    title="Deseasonalized illumination"
+s = df_anomaly[1].sort_index()
+missing = s.isna()
+
+# Percentage of missing observations per 3-hour interval
+missing_3h = missing.resample("3h").mean() * 100
+
+fig, (ax1, ax2) = plt.subplots(
+    2, 1,
+    figsize=(14, 6),
+    sharex=True,
+    gridspec_kw={"height_ratios": [3, 1]},
+    constrained_layout=True
 )
-plt.tight_layout()
+
+# Upper panel: deseasonalized illumination
+ax1.plot(
+    s.index, s.values,
+    color="steelblue",
+    linewidth=1
+)
+
+ax1.set_title("Deseasonalized illumination", fontsize=20)
+ax1.set_ylabel("Illumination", fontsize=16)
+
+# Lower panel: missingness per 3-hour interval
+ax2.bar(
+    missing_3h.index,
+    missing_3h.values,
+    width=pd.Timedelta(hours=3),
+    align="edge",
+    color="indianred",
+    edgecolor="white",
+    linewidth=0.5
+)
+
+# Overall missingness
+ax2.axhline(
+    missing.mean() * 100,
+    color="black",
+    linestyle="--",
+    linewidth=1.5,
+    label=f"Overall missingness: {missing.mean():.1%}"
+)
+
+# Labels and formatting
+ax2.set_title(
+    "Percentage of missing observations per 3-hour interval",
+    fontsize=18
+)
+
+ax2.set_ylabel("Missing (%)", fontsize=16)
+ax2.set_xlabel("Date", fontsize=16)
+ax2.set_ylim(0, 100)
+ax2.set_yticks([0, 25, 50, 75, 100])
+ax2.legend(loc="upper right", fontsize=13)
+ax2.grid(axis="y", alpha=0.2)
+
+# Increase tick label sizes
+ax1.tick_params(axis="both", labelsize=14)
+ax2.tick_params(axis="both", labelsize=14)
+
+# Format dates
+ax2.xaxis.set_major_locator(mdates.DayLocator())
+ax2.xaxis.set_major_formatter(mdates.DateFormatter("%b %d"))
+
+ax1.set_xlim(s.index.min(), s.index.max())
+
+# Export publication-quality figures
+fig.savefig("illumination.png", dpi=300, bbox_inches="tight")
+fig.savefig("illumination.pdf", bbox_inches="tight")
+
 plt.show()
 
-# fig.savefig(
-#    "application/deseasoned_illu.pgf",
-#    bbox_inches = "tight"
-# )
+fig.savefig(
+   "application/deseasoned_illu.pgf",
+   bbox_inches = "tight"
+)
+
 
 
 
@@ -185,7 +254,7 @@ p_hat = P[:T-1].mean()
 print(p_hat)
 
 loc = pd.read_csv(
-    "application/intel_locs.txt",
+    "application/data/intel_locs.txt",
     sep=r"\s+",
     header=None,
     names=["id", "x", "y"]
